@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 旅行规划助手</title>
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   Blue Design System — 浅蓝 / 深蓝 色系
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── 品牌蓝 ── */
+  --blue-50: #e3f2fd;
+  --blue-100: #bbdefb;
+  --blue-200: #90caf9;
+  --blue-300: #64b5f6;
+  --blue-400: #42a5f5;
+  --blue-500: #1e88e5;
+  --blue-600: #1976d2;
+  --blue-700: #1565c0;
+  --blue-800: #0d47a1;
+  --blue-900: #0a2472;
+
+  /* ── 语义色 ── */
+  --primary: var(--blue-600);
+  --primary-dark: var(--blue-800);
+  --primary-light: var(--blue-100);
+  --accent: var(--blue-500);
+
+  --surface: #ffffff;
+  --surface-alt: #f5f8fc;
+  --background: #eef3f9;
+
+  --text-primary: #1a2332;
+  --text-secondary: #5a6d80;
+  --text-muted: #8fa0b4;
+
+  --border: #d5dde8;
+  --border-light: #e8edf3;
+
+  --user-bubble: var(--blue-600);
+  --user-bubble-text: #ffffff;
+  --assistant-bubble: #ffffff;
+  --assistant-bubble-border: #d5dde8;
+
+  --success: #2e7d32;
+  --warning: #ef6c00;
+  --danger: #c62828;
+
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --shadow-sm: 0 1px 3px rgba(10, 36, 114, 0.06);
+  --shadow: 0 2px 12px rgba(10, 36, 114, 0.08);
+  --shadow-lg: 0 8px 30px rgba(10, 36, 114, 0.12);
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "Fira Code", "Consolas", monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font);
+  background: var(--background);
+  color: var(--text-primary);
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ── App Shell ─────────────────────────────────────────────────── */
+
+#app {
+  width: 100%;
+  max-width: 820px;
+  height: 100vh;
+  max-height: 900px;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  border-radius: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 860px) {
+  #app {
+    height: 94vh;
+    border-radius: var(--radius-lg);
+  }
+}
+
+/* ── Header ────────────────────────────────────────────────────── */
+
+.brand-header {
+  flex-shrink: 0;
+  height: 56px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: linear-gradient(135deg, var(--blue-800) 0%, var(--blue-600) 100%);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(10, 36, 114, 0.2);
+  position: relative;
+  z-index: 2;
+}
+
+.brand-logo {
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.18);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.brand-info { flex: 1; }
+.brand-title { font-size: 15px; font-weight: 600; line-height: 1.2; }
+.brand-tagline { font-size: 11px; opacity: 0.78; line-height: 1.3; }
+
+.brand-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #69f0ae;
+  box-shadow: 0 0 6px rgba(105, 240, 174, 0.5);
+}
+
+/* ── Chat Container ────────────────────────────────────────────── */
+
+#chat-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-behavior: smooth;
+}
+
+/* ── Welcome Card ──────────────────────────────────────────────── */
+
+.welcome-card {
+  text-align: center;
+  padding: 32px 20px 16px;
+}
+
+.welcome-icon {
+  width: 64px; height: 64px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--blue-100) 0%, var(--blue-200) 100%);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32px;
+  margin: 0 auto 16px;
+}
+
+.welcome-card h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--blue-800);
+  margin-bottom: 6px;
+}
+
+.welcome-card p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+/* ── Suggestion Chips ──────────────────────────────────────────── */
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.suggestion-chip {
+  font-size: 12px;
+  padding: 7px 15px;
+  border-radius: 18px;
+  border: 1px solid var(--blue-200);
+  background: var(--surface);
+  color: var(--blue-700);
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.suggestion-chip:hover {
+  background: var(--blue-50);
+  border-color: var(--blue-400);
+  transform: translateY(-1px);
+}
+
+/* ── Message Bubbles ───────────────────────────────────────────── */
+
+.message {
+  display: flex;
+  gap: 10px;
+  animation: msgIn 0.3s ease-out;
+}
+
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message.user { flex-direction: row-reverse; }
+
+.avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.message.user .avatar {
+  background: var(--blue-600);
+  color: #fff;
+}
+
+.message.assistant .avatar {
+  background: var(--blue-100);
+  color: var(--blue-700);
+}
+
+.bubble {
+  max-width: 75%;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.message.user .bubble {
+  background: var(--user-bubble);
+  color: var(--user-bubble-text);
+  border-radius: var(--radius) 4px var(--radius) var(--radius);
+}
+
+.message.assistant .bubble {
+  background: var(--assistant-bubble);
+  border: 1px solid var(--assistant-bubble-border);
+  color: var(--text-primary);
+  border-radius: 4px var(--radius) var(--radius) var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Rich markdown inside bubbles ──────────────────────────────── */
+
+.bubble strong { font-weight: 600; color: var(--blue-800); }
+.message.user .bubble strong { color: #fff; }
+
+.bubble p { margin: 4px 0; }
+.bubble p:first-child { margin-top: 0; }
+.bubble p:last-child { margin-bottom: 0; }
+
+/* ── Plan Card (inside assistant bubble) ───────────────────────── */
+
+.plan-card {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-light);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.plan-card .dest-header {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px;
+}
+
+.plan-card .dest-icon {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--blue-100), var(--blue-200));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+
+.plan-card .dest-name {
+  font-size: 16px; font-weight: 700; color: var(--blue-800);
+}
+
+.plan-card .dest-desc {
+  font-size: 12px; color: var(--text-secondary);
+}
+
+.plan-card .highlights {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  margin: 8px 0;
+}
+
+.plan-card .highlight-tag {
+  font-size: 11px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: var(--blue-50);
+  color: var(--blue-700);
+}
+
+.plan-card .section {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: #fff;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+}
+
+.plan-card .section-title {
+  font-size: 12px; font-weight: 600; color: var(--blue-700);
+  margin-bottom: 4px;
+}
+
+.plan-card .cost-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.plan-card .cost-item {
+  text-align: center;
+  padding: 8px 6px;
+  background: #fff;
+  border-radius: 6px;
+  border: 1px solid var(--border-light);
+}
+
+.plan-card .cost-val {
+  font-size: 16px; font-weight: 700; color: var(--blue-700);
+}
+
+.plan-card .cost-label {
+  font-size: 11px; color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.plan-card .total-bar {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, var(--blue-50), var(--blue-100));
+  border-radius: 6px;
+  display: flex; justify-content: space-between; align-items: center;
+  font-weight: 600;
+}
+
+.status-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.status-badge.ok { background: #e8f5e9; color: var(--success); }
+.status-badge.warn { background: #fff3e0; color: var(--warning); }
+
+/* ── Typing Indicator ──────────────────────────────────────────── */
+
+.typing-indicator {
+  display: flex; gap: 4px; padding: 4px 0;
+}
+
+.typing-indicator span {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--blue-400);
+  animation: typing 1.4s infinite ease-in-out;
+}
+
+.typing-indicator span:nth-child(2) { animation-delay: 0.2s; }
+.typing-indicator span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typing {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+
+/* ── Input Area ────────────────────────────────────────────────── */
+
+#input-area {
+  flex-shrink: 0;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+#chat-input {
+  flex: 1;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 12px 16px;
+  font-size: 14px;
+  font-family: var(--font);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  color: var(--text-primary);
+  resize: none;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  line-height: 1.5;
+}
+
+#chat-input:focus {
+  border-color: var(--blue-400);
+  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.1);
+}
+
+#chat-input::placeholder {
+  color: var(--text-muted);
+}
+
+#send-btn {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, var(--blue-600), var(--blue-700));
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(13, 71, 161, 0.25);
+}
+
+#send-btn:hover {
+  background: linear-gradient(135deg, var(--blue-500), var(--blue-600));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(13, 71, 161, 0.35);
+}
+
+#send-btn:active { transform: scale(0.95); }
+#send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.input-hint {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────── */
+
+#chat-container::-webkit-scrollbar { width: 5px; }
+#chat-container::-webkit-scrollbar-track { background: transparent; }
+#chat-container::-webkit-scrollbar-thumb { background: #c1ccd9; border-radius: 3px; }
+#chat-container::-webkit-scrollbar-thumb:hover { background: #96a6b8; }
+
+/* ── Loading Spinner ───────────────────────────────────────────── */
+
+.loading-dots {
+  display: inline-flex; gap: 6px; align-items: center;
+}
+.loading-dots span {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--blue-400);
+  animation: ld 1.2s infinite ease-in-out;
+}
+.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes ld {
+  0%, 80%, 100% { transform: scale(0.4); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Header -->
+  <header class="brand-header">
+    <div class="brand-logo">✈</div>
+    <div class="brand-info">
+      <div class="brand-title">AI 旅行规划助手</div>
+      <div class="brand-tagline">6-Agent · Pipeline 并行搜索 · 预算优化</div>
+    </div>
+    <div class="brand-dot" title="服务在线"></div>
+  </header>
+
+  <!-- Chat -->
+  <div id="chat-container">
+    <div class="welcome-card">
+      <div class="welcome-icon">🌍</div>
+      <h2>想去哪里旅行？</h2>
+      <p>告诉我您的预算、出发地、时间和偏好，<br>AI 智能体团队将为您规划完整行程。</p>
+      <div class="suggestions">
+        <div class="suggestion-chip" data-text="帮我规划一个东京5日游，预算8000，从北京出发">🇯🇵 东京5日游</div>
+        <div class="suggestion-chip" data-text="推荐一个适合冬天的旅行目的地，预算5000，从上海出发">🎿 冬季推荐</div>
+        <div class="suggestion-chip" data-text="2个人从广州出发去泰国曼谷，舒适游，预算15000">🌴 泰国曼谷</div>
+        <div class="suggestion-chip" data-text="给我规划一个巴黎奢华旅行，7天，预算50000">🗼 巴黎奢华</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div id="input-area">
+    <div class="input-row">
+      <textarea id="chat-input" rows="1" placeholder="说说您的旅行计划，例如：从北京出发去日本，预算5000，5天..."></textarea>
+      <button id="send-btn" title="发送">➤</button>
+    </div>
+    <div class="input-hint">按 Enter 发送 · Shift+Enter 换行</div>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const chatContainer = $('#chat-container');
+const chatInput = $('#chat-input');
+const sendBtn = $('#send-btn');
+
+let isLoading = false;
+
+// ── Auto-resize textarea ────────────────────────────────────────
+
+chatInput.addEventListener('input', () => {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px';
+});
+
+// ── Send on Enter ───────────────────────────────────────────────
+
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+sendBtn.addEventListener('click', sendMessage);
+
+// ── Suggestion chips ────────────────────────────────────────────
+
+document.querySelectorAll('.suggestion-chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    chatInput.value = chip.dataset.text;
+    sendMessage();
+  });
+});
+
+// ── Send ────────────────────────────────────────────────────────
+
+async function sendMessage() {
+  const text = chatInput.value.trim();
+  if (!text || isLoading) return;
+
+  isLoading = true;
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+  sendBtn.disabled = true;
+
+  removeWelcome();
+  addMessage('user', text);
+  const loadingMsg = addTypingIndicator();
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, session_id: 'web' }),
+    });
+
+    if (!res.ok) throw new Error('Network error');
+
+    const data = await res.json();
+    removeMessage(loadingMsg);
+    addMessage('assistant', data.reply, data.plan_summary);
+
+  } catch (err) {
+    removeMessage(loadingMsg);
+    addMessage('assistant', '抱歉，服务暂时不可用，请稍后重试。');
+  } finally {
+    isLoading = false;
+    sendBtn.disabled = false;
+    chatInput.focus();
+  }
+}
+
+// ── UI Helpers ──────────────────────────────────────────────────
+
+function removeWelcome() {
+  const w = document.querySelector('.welcome-card');
+  if (w) w.remove();
+}
+
+function addMessage(role, text, summary) {
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+
+  const avatarIcon = role === 'user' ? '👤' : '🤖';
+
+  let bubbleHTML = formatMarkdown(text);
+
+  if (summary && summary.destination) {
+    bubbleHTML += buildPlanCard(summary);
+  }
+
+  div.innerHTML = `
+    <div class="avatar">${avatarIcon}</div>
+    <div class="bubble">${bubbleHTML}</div>
+  `;
+
+  chatContainer.appendChild(div);
+  scrollBottom();
+  return div;
+}
+
+function addTypingIndicator() {
+  const div = document.createElement('div');
+  div.className = 'message assistant typing-msg';
+  div.innerHTML = `
+    <div class="avatar">🤖</div>
+    <div class="bubble">
+      <div class="typing-indicator">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+  `;
+  chatContainer.appendChild(div);
+  scrollBottom();
+  return div;
+}
+
+function removeMessage(el) {
+  if (el) el.remove();
+}
+
+function scrollBottom() {
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+// ── Simple Markdown ─────────────────────────────────────────────
+
+function formatMarkdown(text) {
+  if (!text) return '';
+  let html = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // Bold
+  html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  // Line breaks
+  html = html.replace(/\n/g, '<br>');
+  // Emoji line prefixes
+  html = html.replace(/^(✈️|🏨|💰|📅|✅|⚠️|🍜)/gm, '<span style="font-size:16px">$1</span>');
+
+  return html;
+}
+
+// ── Plan Card Builder ───────────────────────────────────────────
+
+function buildPlanCard(s) {
+  const d = s.destination || {};
+  const f = s.flight || {};
+  const h = s.hotel || {};
+  const b = s.budget || {};
+
+  let html = '<div class="plan-card">';
+
+  // Destination header
+  html += `
+    <div class="dest-header">
+      <div class="dest-icon">📍</div>
+      <div>
+        <div class="dest-name">${esc(d.city)}, ${esc(d.country)}</div>
+        <div class="dest-desc">${esc(d.description)}</div>
+      </div>
+      ${b.within_budget ? '<span class="status-badge ok">预算内</span>' : '<span class="status-badge warn">超预算</span>'}
+    </div>
+  `;
+
+  // Highlights
+  if (d.highlights && d.highlights.length) {
+    html += '<div class="highlights">';
+    d.highlights.forEach(h => { html += `<span class="highlight-tag">${esc(h)}</span>`; });
+    html += '</div>';
+  }
+
+  // Flight
+  if (f.outbound) {
+    html += `
+      <div class="section">
+        <div class="section-title">✈️ 航班</div>
+        <div>去程：${esc(f.outbound)}</div>
+        ${f.return ? `<div>返程：${esc(f.return)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  // Hotel
+  if (h.name) {
+    html += `
+      <div class="section">
+        <div class="section-title">🏨 酒店</div>
+        <div>${esc(h.name)}（${h.stars}星）· ¥${h.price_per_night}/晚 × ${h.nights}晚</div>
+      </div>
+    `;
+  }
+
+  // Budget breakdown
+  if (b.total > 0) {
+    html += `
+      <div class="cost-grid">
+        <div class="cost-item">
+          <div class="cost-val">¥${num(b.flight)}</div>
+          <div class="cost-label">航班</div>
+        </div>
+        <div class="cost-item">
+          <div class="cost-val">¥${num(b.hotel)}</div>
+          <div class="cost-label">酒店</div>
+        </div>
+        <div class="cost-item">
+          <div class="cost-val">¥${num(b.activity)}</div>
+          <div class="cost-label">活动</div>
+        </div>
+      </div>
+      <div class="total-bar">
+        <span>总计</span>
+        <span>¥${num(b.total)} / ¥${num(b.budget_limit)}</span>
+      </div>
+    `;
+  }
+
+  html += '</div>';
+  return html;
+}
+
+function esc(s) {
+  if (!s) return '';
+  s = String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return s;
+}
+
+function num(v) {
+  if (v == null || isNaN(v)) return '0';
+  return Math.round(v).toLocaleString('zh-CN');
+}
+</script>
+</body>
+</html>
