@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { track } from "@/lib/analytics";
 
 const CITIES = ["Shanghai", "Chengdu", "Guilin", "Shenzhen"] as const;
 
@@ -20,8 +21,8 @@ const MONTH_NAMES = [
 ];
 const DAY_NAMES = ["Su","Mo","Tu","We","Th","Fr","Sa"];
 
-function DatePicker({ value, onChange, placeholder }: {
-  value: string; onChange: (v: string) => void; placeholder: string;
+function DatePicker({ value, onChange, emptyLabel }: {
+  value: string; onChange: (v: string) => void; emptyLabel: string;
 }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -59,7 +60,7 @@ function DatePicker({ value, onChange, placeholder }: {
         className="stationery-input flex w-full cursor-pointer items-center justify-between text-left"
       >
         <span className={value ? "text-wallet-ink" : "text-wallet-muted/50"}>
-          {value ? value.replace(/-/g, "/") : placeholder}
+          {value ? value.replace(/-/g, "/") : emptyLabel}
         </span>
         <svg className="h-4 w-4 shrink-0 text-wallet-muted" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
           <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
@@ -105,8 +106,8 @@ function DatePicker({ value, onChange, placeholder }: {
 // ─── main form ────────────────────────────────────────────────────────────────
 
 const INTEREST_OPTIONS = ["food","history","art","nature","shopping","photography","architecture","adventure"] as const;
-type BudgetLevel = "low" | "mid" | "high";
 type Pace = "slow" | "moderate" | "fast";
+const DEMO_ACCESS_CODE_STORAGE_KEY = "gochina-demo-access-code";
 
 export function PlannerMount() {
   const router = useRouter();
@@ -114,11 +115,14 @@ export function PlannerMount() {
   const [departureCity, setDepartureCity] = useState("London");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate]     = useState("");
-  const [budget, setBudget]       = useState<BudgetLevel>("mid");
+  const [budget, setBudget]       = useState<string>("");
   const [pace, setPace]           = useState<Pace>("moderate");
   const [interests, setInterests] = useState<string[]>([]);
   const [notes, setNotes]         = useState("");
+  const [demoAccessCode, setDemoAccessCode] = useState("");
   const [error, setError]         = useState<string | null>(null);
+
+  useEffect(() => { track("planner_view"); }, []);
 
   const toggleInterest = (i: string) =>
     setInterests(prev => prev.includes(i) ? prev.filter(x => x !== i) : [...prev, i]);
@@ -126,7 +130,15 @@ export function PlannerMount() {
   const handleGenerate = () => {
     if (!startDate || !endDate) { setError("Please fill in your travel dates."); return; }
     if (endDate <= startDate)   { setError("Departure date must be after arrival date."); return; }
+    const budgetNum = parseFloat(budget);
+    if (!budget || isNaN(budgetNum) || budgetNum <= 0) { setError("Please enter a valid budget in EUR."); return; }
+    if (!demoAccessCode.trim()) { setError("Please enter the demo access code."); return; }
     setError(null);
+    sessionStorage.setItem(DEMO_ACCESS_CODE_STORAGE_KEY, demoAccessCode.trim());
+    const tripDays = startDate && endDate
+      ? Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000)
+      : 0;
+    track("form_submit", { budget_eur: parseFloat(budget), trip_days: tripDays, interests_count: interests.length }, city);
 
     const qs = new URLSearchParams({
       city,
@@ -184,19 +196,19 @@ export function PlannerMount() {
             {/* Departing from */}
             <label className="stationery-field">
               <span className="mono-label block text-wallet-muted">DEPARTING FROM</span>
-              <input className="stationery-input" value={departureCity} onChange={e => setDepartureCity(e.target.value)} placeholder="e.g. London, Paris, Amsterdam" type="text" />
+              <input className="stationery-input" value={departureCity} onChange={e => setDepartureCity(e.target.value)} type="text" />
             </label>
 
             {/* Arrival date */}
             <div className="stationery-field">
               <span className="mono-label block mb-2 text-wallet-muted">ARRIVAL IN CHINA</span>
-              <DatePicker value={startDate} onChange={setStartDate} placeholder="YYYY/MM/DD" />
+              <DatePicker value={startDate} onChange={setStartDate} emptyLabel="YYYY/MM/DD" />
             </div>
 
             {/* Departure date */}
             <div className="stationery-field">
               <span className="mono-label block mb-2 text-wallet-muted">DEPARTURE FROM CHINA</span>
-              <DatePicker value={endDate} onChange={setEndDate} placeholder="YYYY/MM/DD" />
+              <DatePicker value={endDate} onChange={setEndDate} emptyLabel="YYYY/MM/DD" />
               {startDate && endDate && endDate > startDate && (
                 <p className="mono-label mt-2 text-xs text-wallet-clay">
                   {Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000)} days
@@ -206,15 +218,18 @@ export function PlannerMount() {
 
             {/* Budget */}
             <div className="stationery-field">
-              <span className="mono-label block mb-3 text-wallet-muted">BUDGET</span>
-              <div className="flex gap-2">
-                {(["low","mid","high"] as BudgetLevel[]).map(b => (
-                  <button key={b} type="button" onClick={() => setBudget(b)}
-                    className={`flex-1 tactile-action rounded border py-2 text-xs mono-label transition-colors ${
-                      budget === b ? "border-wallet-ink bg-wallet-ink text-wallet-paper" : "border-wallet-line text-wallet-ink hover:border-wallet-ink"
-                    }`}
-                  >{b === "low" ? "€ Budget" : b === "mid" ? "€€ Comfort" : "€€€ Luxury"}</button>
-                ))}
+              <span className="mono-label block mb-3 text-wallet-muted">BUDGET (EUR)</span>
+              <div className="stationery-input flex items-center gap-2">
+                <span className="mono-label text-wallet-muted">€</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="any"
+                  placeholder="e.g. 2000"
+                  value={budget}
+                  onChange={e => setBudget(e.target.value)}
+                  className="w-full bg-transparent outline-none mono-label text-wallet-ink placeholder:text-wallet-muted/50"
+                />
               </div>
             </div>
 
@@ -249,7 +264,18 @@ export function PlannerMount() {
             {/* Notes */}
             <label className="stationery-field md:col-span-2">
               <span className="mono-label block text-wallet-muted">NOTES (OPTIONAL)</span>
-              <textarea className="stationery-input min-h-[72px] w-full resize-none" value={notes} onChange={e => setNotes(e.target.value)} placeholder="e.g. vegetarian, limited walking, must see pandas…" />
+              <textarea className="stationery-input min-h-[72px] w-full resize-none" value={notes} onChange={e => setNotes(e.target.value)} />
+            </label>
+
+            <label className="stationery-field md:col-span-2">
+              <span className="mono-label block text-wallet-muted">DEMO ACCESS CODE</span>
+              <input
+                className="stationery-input"
+                value={demoAccessCode}
+                onChange={e => setDemoAccessCode(e.target.value)}
+                type="password"
+                autoComplete="off"
+              />
             </label>
 
             {error && <p className="md:col-span-2 text-sm text-wallet-clay">{error}</p>}

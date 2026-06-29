@@ -678,3 +678,55 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media print {
+  /* hide everything except the itinerary content */
+  nav,
+  header,
+  .print-hide {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    font-size: 11pt;
+    color: #1a1a1a;
+  }
+
+  /* remove sticky positioning so layout flows normally */
+  .sticky {
+    position: static !important;
+  }
+
+  /* make the main content full-width */
+  .mx-auto {
+    max-width: 100% !important;
+  }
+
+  /* avoid page breaks inside day cards */
+  .space-y-5 > * {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* show print-only budget summary at top */
+  .print-budget-summary {
+    display: flex !important;
+    gap: 2rem;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #ccc;
+  }
+
+  /* hide interactive controls */
+  button,
+  select,
+  [role="button"] {
+    display: none !important;
+  }
+
+  /* keep day card content visible */
+  .print-show {
+    display: block !important;
+  }
+}
